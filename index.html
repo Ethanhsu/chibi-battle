@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赤壁之戰 208 · 3D 運鏡互動歷史劇場</title>
+<style>
+  :root{
+    --wei:#2f6bd6; --wu:#d84040; --shu:#2fa85f;
+    --ink:#07090c; --panel:rgba(10,14,20,.82); --line:rgba(255,255,255,.13);
+    --gold:#e8c56a; --txt:#e6ecf2; --dim:#93a2b4;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;color:var(--txt)}
+  canvas#scene{position:fixed;inset:0;display:block;cursor:grab}
+  canvas#scene:active{cursor:grabbing}
+  .panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    backdrop-filter:blur(8px);box-shadow:0 6px 24px rgba(0,0,0,.45);z-index:10}
+  /* ── 標題列 ─────────────────────────────── */
+  #topbar{top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;padding:9px 14px}
+  #topbar h1{font-size:17px;margin:0;letter-spacing:2px;font-weight:600}
+  #topbar h1 span{color:var(--gold);font-size:12px;letter-spacing:1px;margin-left:8px}
+  .btn{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);
+    border-radius:7px;padding:6px 11px;font-size:12.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn:hover{background:rgba(255,255,255,.14)}
+  .btn.on{background:var(--gold);color:#1a1408;border-color:var(--gold);font-weight:600}
+  #spacer{flex:1}
+  #help{position:fixed;top:58px;right:12px;max-width:290px;font-size:12px;line-height:1.75;
+    color:var(--dim);padding:10px 13px;display:none}
+  #help b{color:var(--txt)}
+  /* ── 左側軍勢面板 ───────────────────────── */
+  #left{top:70px;left:12px;width:212px;padding:11px 12px}
+  .fac{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:12.5px}
+  .flag{width:26px;height:19px;border-radius:3px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.25) inset}
+  .fac small{color:var(--dim);margin-left:auto;font-variant-numeric:tabular-nums}
+  .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;margin:2px 0 6px}
+  .bar i{display:block;height:100%;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+  #leaders{font-size:11.5px;color:var(--dim);line-height:1.85;border-top:1px solid var(--line);
+    padding-top:7px;margin-top:6px;max-height:230px;overflow:auto}
+  #leaders em{font-style:normal;color:var(--txt)}
+  /* ── 右側計策 / 事件 ────────────────────── */
+  #right{top:70px;right:12px;width:236px;padding:11px 12px}
+  #right h3, #left h3{margin:0 0 6px;font-size:12px;letter-spacing:3px;color:var(--gold);font-weight:600}
+  .strat{border-left:3px solid var(--gold);padding:5px 8px;margin:6px 0;background:rgba(232,197,106,.08);
+    font-size:12px;line-height:1.6;border-radius:0 6px 6px 0}
+  .strat b{color:var(--gold)}
+  #events{font-size:11.5px;color:var(--dim);line-height:1.75;border-top:1px solid var(--line);
+    padding-top:7px;margin-top:8px;max-height:150px;overflow:auto}
+  /* ── 字幕 ──────────────────────────────── */
+  #caption{position:fixed;left:50%;transform:translateX(-50%);bottom:112px;max-width:min(760px,80vw);
+    padding:10px 18px;font-size:14.5px;line-height:1.75;text-align:center;pointer-events:none;
+    border-radius:9px;transition:opacity .5s}
+  #caption.hide{opacity:0}
+  #caption .ph{color:var(--gold);letter-spacing:2px;font-size:12.5px;margin-bottom:4px}
+  /* ── 時間軸 ─────────────────────────────── */
+  #timeline{bottom:12px;left:12px;right:12px;padding:10px 12px 8px}
+  #tlrow{display:flex;align-items:center;gap:10px}
+  #track{position:relative;flex:1;height:44px}
+  .tick{position:absolute;top:0;height:44px;display:flex;flex-direction:column;justify-content:flex-end;
+    align-items:center;cursor:pointer;transform:translateX(-50%)}
+  .tick .dot{width:11px;height:11px;border-radius:50%;background:#4c5a6b;border:2px solid #10161e;
+    transition:.25s;margin-bottom:5px}
+  .tick:hover .dot{background:var(--gold);transform:scale(1.35)}
+  .tick.act .dot{background:var(--gold);box-shadow:0 0 12px var(--gold)}
+  .tick .lab{font-size:10.5px;color:var(--dim);white-space:nowrap;letter-spacing:.5px}
+  .tick.act .lab{color:var(--txt)}
+  #line{position:absolute;left:0;right:0;top:5px;height:2px;background:#2a3542}
+  #prog{position:absolute;left:0;top:5px;height:2px;background:linear-gradient(90deg,var(--gold),#fff2cf);
+    width:0;transition:width .5s linear}
+  #date{font-size:13px;color:var(--gold);min-width:96px;letter-spacing:1px;font-variant-numeric:tabular-nums}
+  #speed{font-size:11.5px}
+  /* ── 相機 presets ──────────────────────── */
+  #cams{bottom:70px;right:12px;padding:8px 10px;display:flex;gap:6px;flex-wrap:wrap;max-width:250px}
+  #cams .btn{font-size:11px;padding:5px 8px}
+  /* ── 單位資訊卡 ────────────────────────── */
+  #card{position:fixed;left:50%;bottom:250px;transform:translate(-50%,0);width:300px;padding:12px 14px;
+    display:none;z-index:11}
+  #card h4{margin:0 0 4px;font-size:15px}
+  #card .sub{font-size:11.5px;color:var(--dim)}
+  #card p{font-size:12px;line-height:1.7;color:var(--txt);margin:7px 0 0}
+  #card .x{position:absolute;right:10px;top:8px;cursor:pointer;color:var(--dim);font-size:15px}
+  /* ── 載入 ──────────────────────────────── */
+  #boot{position:fixed;inset:0;background:#04060a;z-index:40;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;transition:opacity .8s}
+  #boot.gone{opacity:0;pointer-events:none}
+  #boot .t{font-size:26px;letter-spacing:8px;color:var(--gold)}
+  #boot .s{font-size:12px;color:var(--dim);letter-spacing:2px}
+  #boot .ring{width:52px;height:52px;border:2px solid #223;border-top-color:var(--gold);border-radius:50%;
+    animation:sp 1.1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (max-width:900px){#left,#right{display:none}#caption{bottom:120px;font-size:12.5px}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="topbar" class="panel">
+  <h1>赤壁之戰 <span>208 AD · 3D 運鏡 ·  interactive</span></h1>
+  <div id="spacer"></div>
+  <button class="btn" id="bPlay" title="自動播放／暫停">▶ 自動播放</button>
+  <button class="btn on" id="bCam" title="影鏡模式：照相機隨劇情自動運鏡">影鏡 ON</button>
+  <button class="btn" id="bSnd" title="音效">♪ 音效 OFF</button>
+  <button class="btn" id="bLab" title="地名標示">地名 ON</button>
+  <button class="btn" id="bHelp" title="操作說明">操作說明</button>
+</div>
+
+<div id="help" class="panel">
+  <b>滑鼠拖曳</b> 旋轉視角 · <b>右鍵拖曳</b> 平移 · <b>滾輪</b> 遠近<br>
+  <b>點擊軍團／船艦</b> 看將領與戰力資訊卡<br>
+  <b>時間軸圓點</b> 跳到任一时間點 · <b>空白鍵</b> 播放／暫停<br>
+  <b>影鏡 ON</b> 時照相機跟隨剧情自動運鏡；手動拖曳即切換自選角度。
+</div>
+
+<div id="left" class="panel">
+  <h3>軍勢 / 戰力</h3>
+  <div class="fac"><div class="flag" style="background:var(--wei)">曹</div>
+    <span>曹操軍</span><small id="nWei">—</small></div>
+  <div class="bar"><i id="bWei" style="background:var(--wei);width:0"></i></div>
+  <div class="fac"><div class="flag" style="background:var(--wu)">吳</div>
+    <span>孫權軍</span><small id="nWu">—</small></div>
+  <div class="bar"><i id="bWu" style="background:var(--wu);width:0"></i></div>
+  <div class="fac"><div class="flag" style="background:var(--shu)">劉</div>
+    <span>劉備軍</span><small id="nShu">—</small></div>
+  <div class="bar"><i id="bShu" style="background:var(--shu);width:0"></i></div>
+  <div id="leaders"></div>
+</div>
+
+<div id="right" class="panel">
+  <h3>計策 / 特效</h3>
+  <div id="strats"></div>
+  <h3 style="margin-top:10px">重大事件</h3>
+  <div id="events"></div>
+</div>
+
+<div id="cams" class="panel">
+  <button class="btn" data-cam="overview">全景鳥瞰</button>
+  <button class="btn" data-cam="chibi">赤壁南岸</button>
+  <button class="btn" data-cam="wulin">烏林水寨</button>
+  <button class="btn" data-cam="river">江面低空</button>
+  <button class="btn" data-cam="zhouyu">周瑜樓船</button>
+  <button class="btn" data-cam="follow">跟鏡</button>
+</div>
+
+<div id="card" class="panel"><span class="x" id="cardX">✕</span><h4></h4><div class="sub"></div><p></p></div>
+
+<div id="caption" class="panel hide"></div>
+
+<div id="timeline" class="panel">
+  <div id="tlrow">
+    <div id="date">208·冬</div>
+    <div id="track"><div id="line"></div><div id="prog"></div></div>
+    <select class="btn" id="speed">
+      <option value="0.6">0.6×</option><option value="1" selected>1×</option>
+      <option value="1.8">1.8×</option><option value="3">3×</option>
+    </select>
+  </div>
+</div>
+
+<div id="boot"><div class="ring"></div><div class="t">赤壁之戰</div>
+  <div class="s">建立戰區地形 · 長江 · 烏林水寨 · 聯軍陣型…</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+"use strict";
+/* ═══════════════════════════════════════════
+   1. 核心引擎 · 相機 · 地形 · 長江
+   ═══════════════════════════════════════════ */
+const cvs=document.getElementById('scene');
+const renderer=new THREE.WebGLRenderer({canvas:cvs,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0b1522);
+scene.fog=new THREE.FogExp2(0x0b1522,0.0016);
+const camera=new THREE.PerspectiveCamera(52,1,0.5,6000);
+
+const hemi=new THREE.HemisphereLight(0x9db8d8,0x1e2a18,0.8);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xf5e7c4,0.95);sun.position.set(-320,430,200);scene.add(sun);
+const fireLight=new THREE.PointLight(0xff6a1e,0,1200,1.8);scene.add(fireLight);
+
+function fit(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+fit();addEventListener('resize',fit);
+
+/* ── 自寫軌道相機：拖曳=旋轉、右鍵=平移、滾輪=縮放 ── */
+const cam={th:-0.62,ph:1.02,d:640,tgt:new THREE.Vector3(20,4,-20)};
+const goal={th:cam.th,ph:cam.ph,d:cam.d,tgt:cam.tgt.clone(),lerp:0.045};
+function applyCam(){
+  const s=Math.sin(cam.ph);
+  camera.position.set(
+    cam.tgt.x+cam.d*s*Math.sin(cam.th),
+    Math.max(14,cam.tgt.y+cam.d*Math.cos(cam.ph)),
+    cam.tgt.z+cam.d*s*Math.cos(cam.th));
+  camera.lookAt(cam.tgt);
+}
+const ptrs=new Map();let pinchD0=0,moved=0;
+function pinchDist(){const a=[...ptrs.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
+cvs.addEventListener('contextmenu',e=>e.preventDefault());
+cvs.addEventListener('pointerdown',e=>{
+  cvs.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});
+  if(ptrs.size===2)pinchD0=pinchDist();
+});
+cvs.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(ptrs.size>=2){
+    const d=pinchDist();if(pinchD0>0&&d>0)goal.d=clamp(goal.d*pinchD0/d,60,1500);
+    pinchD0=d;return;
+  }
+  if(p.b===2||e.shiftKey){           // 平移
+    const right=new THREE.Vector3(),up=new THREE.Vector3();
+    camera.matrix.extractBasis(right,up,new THREE.Vector3());
+    goal.tgt.addScaledVector(right,-dx*goal.d*0.0012).addScaledVector(up,dy*goal.d*0.0012);
+    goal.tgt.y=clamp(goal.tgt.y,-10,220);
+  }else{                            // 旋轉
+    goal.th-=dx*0.0045;goal.ph=clamp(goal.ph-dy*0.0035,0.18,1.42);
+  }
+});
+const endPtr=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinchD0=0;};
+cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',endPtr);
+cvs.addEventListener('wheel',e=>{e.preventDefault();goal.d=clamp(goal.d*Math.exp(e.deltaY*0.0011),60,1500);},{passive:false});
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function stepCam(){
+  cam.th+=(goal.th-cam.th)*goal.lerp;cam.ph+=(goal.ph-cam.ph)*goal.lerp;
+  cam.d+=(goal.d-cam.d)*goal.lerp;cam.tgt.lerp(goal.tgt,goal.lerp);
+  applyCam();
+}
+function setCamView(th,ph,d,tgt){goal.th=th;goal.ph=ph;goal.d=d;goal.tgt.copy(tgt);goal.lerp=0.03;}
+
+/* ── 工具：Canvas 文字 Sprite（地名／部隊標籤） ── */
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function textSprite(txt,{size=42,color='#f4f7fb',bg=null,h=0.9,stroke='rgba(0,0,0,.8)'}={}){
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  const font=`700 ${size}px "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif`;
+  g.font=font;const w=Math.ceil(g.measureText(txt).width)+size*0.7;
+  c.width=w;c.height=size+24;g.font=font;
+  if(bg){g.fillStyle=bg;rr(g,3,3,w-6,size+18,10);g.fill();g.strokeStyle='rgba(232,197,106,.5)';g.lineWidth=2;g.stroke();}
+  g.lineWidth=6;g.lineJoin='round';g.strokeStyle=stroke;g.strokeText(txt,size*0.35,size-4);
+  g.fillStyle=color;g.fillText(txt,size*0.35,size-4);
+  const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));
+  sp.scale.set(w/size*h,(size+24)/size*h,1);sp.center.set(0.5,0);
+  return sp;
+}
+
+/* ── 地形：江淮平原 · 江南丘陵 · 赤壁磯頭 ── */
+const BAND=95;                      // 長江半寬 (z ∈ -95..95 為水域)
+function hgt(x,z){
+  let h=Math.sin(x*0.0042)*7+Math.cos(z*0.0053+1.7)*9+Math.sin((x+z)*0.0021)*12;
+  const az=Math.abs(z);
+  if(az<BAND)return -7;
+  h+=Math.max(0,az-BAND)*0.14+Math.pow(Math.max(0,az-BAND)/70,2)*26;
+  h+=34*Math.exp(-((x-135)*(x-135)+(z-158)*(z-158))/9000);   // 赤壁磯頭
+  h-=10*Math.exp(-((x+62)*(x+62)+(z+210)*(z+210))/16000);   // 烏林江岸低地
+  return h;
+}
+const ground=new THREE.PlaneGeometry(1500,1020,110,80);ground.rotateX(-Math.PI/2);
+{
+  const pos=ground.attributes.position,cols=new Float32Array(pos.count*3);
+  const cRiver=[0.05,0.09,0.13],cBank=[0.42,0.36,0.24],cLow=[0.20,0.28,0.16],cHill=[0.30,0.29,0.22];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),y=hgt(x,z);pos.setY(i,y);
+    let c;
+    if(y<0)c=cRiver;
+    else if(z<-BAND+26||z>BAND+34)c=cBank;
+    else{const t=clamp(y/46,0,1);c=[cLow[0]+(cHill[0]-cLow[0])*t,cLow[1]+(cHill[1]-cLow[1])*t,cLow[2]+(cHill[2]-cLow[2])*t];}
+    cols[i*3]=c[0];cols[i*3+1]=c[1];cols[i*3+2]=c[2];
+  }
+  ground.setAttribute('color',new THREE.BufferAttribute(cols,3));
+}
+scene.add(new THREE.Mesh(ground,new THREE.MeshPhongMaterial({vertexColors:true,shininess:2})));
+
+/* 赤壁磯頭（紅色崖壁） */
+const cliffY=hgt(135,158);
+const cliff=new THREE.Mesh(new THREE.BoxGeometry(150,cliffY+4,66),
+  new THREE.MeshPhongMaterial({color:0x8a382c,shininess:1}));
+cliff.position.set(135,cliffY/2-1,166);scene.add(cliff);
+
+/* ── 長江水面（流動紋理） ── */
+const wCanvas=document.createElement('canvas');wCanvas.width=512;wCanvas.height=96;
+{
+  const g=wCanvas.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,96);gr.addColorStop(0,'#1c3f66');gr.addColorStop(0.5,'#24537e');gr.addColorStop(1,'#1c3f66');
+  g.fillStyle=gr;g.fillRect(0,0,512,96);
+  g.strokeStyle='rgba(210,230,255,.16)';g.lineWidth=2;
+  for(let i=0;i<26;i++){g.beginPath();const x=i*20;g.moveTo(x,0);g.bezierCurveTo(x+14,32,x-10,64,x+8,96);g.stroke();}
+}
+const wTex=new THREE.CanvasTexture(wCanvas);wTex.wrapS=THREE.RepeatWrapping;wTex.repeat.set(9,1);
+const waterMat=new THREE.MeshPhongMaterial({map:wTex,transparent:true,opacity:0.94,shininess:90,specular:0x99b8d8,color:0xffffff});
+const water=new THREE.Mesh(new THREE.PlaneGeometry(1500,BAND*2+14),waterMat);
+water.rotation.x=-Math.PI/2;water.position.y=-1.2;scene.add(water);
+
+/* ── 地名標籤（可切換） ── */
+const labelGroup=new THREE.Group();scene.add(labelGroup);
+const LABELS=[
+  ['長江',60,26,0,1.9,'#cfe6ff'],
+  ['赤壁',135,cliffY+16,150,1.35,'#ffb39a'],
+  ['烏林 · 曹軍水寨',-62,22,-216,1.25,'#9db8ff'],
+  ['江夏',455,26,52,1.05],['夏口',332,26,142,1.05],
+  ['南郡 · 江陵',-420,30,-238,1.05],
+  ['當陽 · 長坂坡',-322,26,-436,1.15],
+  ['華容道',-196,22,-356,1.15],
+  ['江陵對岸北岸',-80,20,-150,0],   // 空字串隱藏（保留格式範例用，實際移除）
+];
+LABELS.pop();
+const nameLabels={};
+for(const [t,x,y,z,s,col] of LABELS){
+  const sp=textSprite(t,{size:40,color:col,bg:'rgba(6,10,16,.55)',h:s});
+  sp.position.set(x,y,z);labelGroup.add(sp);nameLabels[t]=sp;
+}
+/* ═══════════════════════════════════════════
+   2. 軍團（陸軍方陣 + 軍旗 + 兵員粒子）與船艦
+   ═══════════════════════════════════════════ */
+const COLORS={wei:0x2f6bd6,wu:0xd84040,shu:0x2fa85f};
+const NAMECN={wei:'曹操軍',wu:'孫權軍',shu:'劉備軍'};
+const pickables=[];   // raycast 候選
+
+function makeFlag(text,color){
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,26,6),
+    new THREE.MeshPhongMaterial({color:0x2b2b30}));
+  pole.position.y=13;g.add(pole);
+  const fc=document.createElement('canvas');fc.width=128;fc.height=104;
+  const c=fc.getContext('2d');
+  const hex='#'+color.toString(16).padStart(6,'0');
+  c.fillStyle=hex;rr(c,4,4,120,96,10);c.fill();
+  c.strokeStyle='#f2d38a';c.lineWidth=6;c.stroke();
+  c.fillStyle='#fff';c.font='700 64px "Noto Sans TC",serif';
+  c.textAlign='center';c.textBaseline='middle';
+  c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=6;
+  c.fillText(text,64,56);
+  const tex=new THREE.CanvasTexture(fc);
+  const cloth=new THREE.Mesh(new THREE.PlaneGeometry(24,19,12,8),
+    new THREE.MeshPhongMaterial({map:tex,side:THREE.DoubleSide,shininess:8}));
+  cloth.position.set(12.6,20,0);cloth.userData.wave=true;g.add(cloth);
+  g.userData.cloth=cloth;
+  return g;
+}
+
+/* 兵員粒子矩陣：n 名士兵以 instanced 小方塊呈現 */
+function troopField(n,cell,color){
+  const geo=new THREE.BoxGeometry(2.1,2.6,2.1);
+  const mat=new THREE.MeshLambertMaterial({color});
+  const im=new THREE.InstancedMesh(geo,mat,n);
+  const m=new THREE.Matrix4();
+  let i=0,r=0;
+  const cols=Math.ceil(Math.sqrt(n*1.6));
+  for(r=0;i<n;r++){
+    for(let k=0;k<cols&&i<n;k++,i++){
+      m.setPosition((k-cols/2)*4.6,1.3,r*4.6);im.setMatrixAt(i,m);
+    }
+  }
+  im.instanceMatrix.needsUpdate=true;
+  return {mesh:im,rows:r,cols,w:(cols)*4.6,depth:r*4.6};
+}
+
+const armies={};
+function createArmy(id,flagText,{x,z,rot=0,n,color}){
+  const grp=new THREE.Group();
+  const tf=troopField(n,4,COLORS[id]);
+  grp.add(tf.mesh);
+  const flag=makeFlag(flagText,COLORS[id]);
+  flag.position.y=2.6;grp.add(flag);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,1.0,40),
+    new THREE.MeshBasicMaterial({color:COLORS[id],transparent:true,opacity:0.55,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=0.3;grp.add(ring);
+  const halo=textSprite('',{size:1});halo.visible=false;grp.add(halo);
+  grp.position.set(x,0,z);grp.rotation.y=rot;
+  scene.add(grp);
+  const box=new THREE.Mesh(new THREE.BoxGeometry(tf.w+10,12,tf.depth+10),
+    new THREE.MeshBasicMaterial({visible:false}));
+  grp.add(box);pickables.push(box);
+  const A={id,group:grp,flag,field:tf,box,n,alive:n,label:null,ring,
+    pos:new THREE.Vector3(x,0,z),visible:true};
+  box.userData.army=A;
+  armies[id]=A;return A;
+}
+function armyLabel(A,text){
+  if(A.label){A.group.remove(A.label);}
+  A.label=textSprite(text,{size:34,color:'#'+COLORS[A.id].toString(16).padStart(6,'0'),
+    bg:'rgba(8,12,18,.62)',h:1.0});
+  A.label.position.y=32;A.group.add(A.label);
+}
+let armyIdx=0;
+const ARMIES=[
+  createArmy('wei','曹',{x:-420,z:-196,n:400,rot:0.35}),   // 江陵方面
+  createArmy('wei','曹',{x:-230,z:-320,n:320,rot:0.2}),    // 陸路前軍
+  createArmy('shu','劉',{x:-300,z:-430,n:140,rot:0.55}),   // 當陽/長坂
+  createArmy('wu','吳',{x:352,z:116,n:230,rot:-0.5}),      // 江夏援軍
+  createArmy('wu','吳',{x:118,z:122,n:260,rot:-0.12}),     // 赤壁南岸大陣
+  createArmy('shu','劉',{x:-24,z:126,n:120,rot:-0.05}),    // 南岸聯軍
+  createArmy('wei','曹',{x:-58,z:-206,n:360,rot:0.05}),    // 烏林水寨陸寨
+];
+armyLabel(ARMIES[0],'曹仁 · 江陵守軍');armyLabel(ARMIES[1],'于禁 · 張遼 前軍');
+armyLabel(ARMIES[2],'劉備 · 當陽駐軍');armyLabel(ARMIES[3],'韓當 · 江夏援軍');
+armyLabel(ARMIES[4],'周瑜 · 赤壁主軍');armyLabel(ARMIES[5],'劉備 · 聯軍北岸');
+armyLabel(ARMIES[6],'曹操 · 烏林水陸大寨');
+/* 劇本別名 */
+armies.wei1=ARMIES[0];armies.wei2=ARMIES[1];armies.wei3=ARMIES[6];
+armies.wu1=ARMIES[3];armies.wu2=ARMIES[4];
+armies.shu1=ARMIES[2];armies.shu2=ARMIES[5];
+
+/* ── 船艦 ── */
+function makeShip(kind,color){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshPhongMaterial({color:0x5c4226,shininess:12});
+  const acc=new THREE.MeshPhongMaterial({color,shininess:10});
+  if(kind==='mengchong'){        // 艨艟鬥艦
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(24,5.5,8),mat);hull.position.y=3;g.add(hull);
+    const bow=new THREE.Mesh(new THREE.ConeGeometry(4,9,4),mat);bow.rotation.z=-Math.PI/2;bow.position.set(16,3,0);g.add(bow);
+    const cast=new THREE.Mesh(new THREE.BoxGeometry(9,6,6),acc);cast.position.set(-2,8.5,0);g.add(cast);
+    const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.7,11,6),mat);mast.position.set(2,10,0);g.add(mast);
+    const sail=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshPhongMaterial({color:0xd9c9a0,side:THREE.DoubleSide}));
+    sail.position.set(2,11,0.1);g.add(sail);
+  }else if(kind==='louzhou'){    // 樓船（周瑜指揮艦 · 高塔）
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(30,4.5,11),mat);hull.position.y=2.5;g.add(hull);
+    for(let i=0;i<3;i++){const d=new THREE.Mesh(new THREE.BoxGeometry(20-i*5,4,8-i),i===2?acc:mat);d.position.set(-1,7+i*4,0);g.add(d);}
+    const flag=makeFlag('周',COLORS.wu);flag.position.set(0,20,0);flag.scale.setScalar(0.8);g.add(flag);
+  }else{                         // 走舸快艇
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(11,3,3.4),mat);hull.position.y=2;g.add(hull);
+    const bow=new THREE.Mesh(new THREE.ConeGeometry(1.7,4.5,4),mat);bow.rotation.z=-Math.PI/2;bow.position.set(8,2,0);g.add(bow);
+  }
+  g.traverse(o=>{if(o.isMesh)pickables.push(o);});
+  return g;
+}
+const ships=[];
+function fleet(kind,cx,cz,count,rows,color){
+  const arr=[];
+  for(let i=0;i<count;i++){
+    const s=makeShip(kind,COLORS[color]);
+    const c=i%rows? i%rows:rows;
+    const r=Math.floor(i/rows)||1;
+    s.position.set(cx+(i%rows-(rows)/2)*30+ (r%2?10:0), 0, cz - r*26);
+    s.userData.ship={kind,color};scene.add(s);ships.push(s);arr.push(s);
+    s.traverse(o=>{if(o.isMesh){o.userData.ship=s.userData.ship;pickables.push(o);}});
+  }
+  return arr;
+}
+const fleetCao=fleet('louzhou',-60,-214,16,4,'wei');   // 烏林水寨樓船陣
+const fleetCao2=fleet('mengchong',40,-150,12,4,'wei'); // 江面戰船（鐵索連船候選區）
+const fleetSun=fleet('mengchong',150,74,10,3,'wu');    // 吳水軍
+const zhouyu=makeShip('louzhou',COLORS.wu);
+zhouyu.position.set(118,0,40);scene.add(zhouyu);ships.push(zhouyu);
+zhouyu.traverse(o=>{if(o.isMesh){o.userData.ship={kind:'louzhou',color:'wu',boss:'周瑜'};pickables.push(o);}});
+const HuangGai=fleet('mengchong',96,64,6,2,'wu');      // 黃蓋艨艟（詐降火船）
+const fleetLiu=fleet('mengchong',-10,66,5,2,'shu');    // 劉備水軍接應
+
+/* 每艘船輕微搖擺 */
+for(const s of ships)s.userData.bob=Math.random()*6.28;
+/* ═══════════════════════════════════════════
+   3. 特效系統：火攻、鐵索連船、東風、煙、箭雨、接舷
+   ═══════════════════════════════════════════ */
+const fx={systems:[],fires:[],smoke:[],arrows:[],links:null,eastwind:0};
+
+/* 粒子系統（GPU-free：Points + 逐點更新） */
+function particleBurst(origin,{n=120,color=0xffaa33,spread=18,rise=40,life=2.4,size=2.2}={}){
+  const geo=new THREE.BufferGeometry();
+  const p=new Float32Array(n*3),v=[];
+  for(let i=0;i<n;i++){
+    p[i*3]=origin.x+(Math.random()-0.5)*spread;
+    p[i*3+1]=origin.y+Math.random()*4;
+    p[i*3+2]=origin.z+(Math.random()-0.5)*spread;
+    v.push(new THREE.Vector3((Math.random()-0.5)*8,8+Math.random()*rise,(Math.random()-0.5)*8));
+  }
+  geo.setAttribute('position',new THREE.BufferAttribute(p,3));
+  const mat=new THREE.PointsMaterial({color,size,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false});
+  const pts=new THREE.Points(geo,mat);pts.userData={v,life,t:0,origin};
+  scene.add(pts);fx.systems.push(pts);return pts;
+}
+function updateFx(dt){
+  for(let i=fx.systems.length-1;i>=0;i--){
+    const s=fx.systems[i],u=s.userData;u.t+=dt;
+    const pos=s.geometry.attributes.position;
+    for(let j=0;j<u.v.length;j++){
+      u.v[j].y-=6*dt;
+      pos.array[j*3]+=u.v[j].x*dt;pos.array[j*3+1]+=u.v[j].y*dt;pos.array[j*3+2]+=u.v[j].z*dt;
+    }
+    pos.needsUpdate=true;
+    s.material.opacity=Math.max(0,0.95*(1-u.t/u.life));
+    if(u.t>u.life){scene.remove(s);fx.systems.splice(i,1);}
+  }
+}
+
+/* 持續火焰（船艦點燃後附加） */
+function attachFire(obj,scale=1){
+  if(obj.userData.hasFire)return;obj.userData.hasFire=true;
+  const flames=[];
+  for(let k=0;k<6;k++){
+    const f=new THREE.Mesh(new THREE.ConeGeometry(1.8*scale,7*scale,6),
+      new THREE.MeshBasicMaterial({color:k%2?0xffb347:0xff5a1e,transparent:true,opacity:.9,blending:THREE.AdditiveBlending}));
+    f.position.set((Math.random()-.5)*14*scale,6*scale,(Math.random()-.5)*7*scale);
+    obj.add(f);flames.push(f);
+  }
+  const light=new THREE.PointLight(0xff7422,2.4,240,1.6);light.position.y=10;obj.add(light);
+  const embers={obj,flames,light,t0:clock,timer:0};
+  fx.fires.push(embers);
+  return embers;
+}
+function updateFires(dt){
+  for(const f of fx.fires){
+    for(const c of f.flames){
+      c.scale.y=0.75+Math.random()*0.7;c.scale.x=c.scale.z=0.8+Math.random()*0.4;
+      c.rotation.y+=dt*4;
+    }
+    f.light.intensity=2.1+Math.random()*1.1;
+    f.timer-=dt;
+    if(f.timer<=0){particleBurst(f.obj.position,{n:26,color:0xff8833,spread:14,rise:26,life:1.8});f.timer=0.28;}
+  }
+}
+
+/* 煙柱 */
+function smokeColumn(pos,n=3){
+  for(let i=0;i<n;i++){
+    const s=new THREE.Mesh(new THREE.SphereGeometry(10+Math.random()*8,8,8),
+      new THREE.MeshBasicMaterial({color:0x30363d,transparent:true,opacity:0.5,depthWrite:false}));
+    s.position.copy(pos).add(new THREE.Vector3((Math.random()-.5)*20,14+i*16,(Math.random()-.5)*20));
+    s.userData.vy=5+Math.random()*4;s.userData.life=14;s.userData.t=0;
+    scene.add(s);fx.smoke.push(s);
+  }
+}
+function updateSmoke(dt){
+  for(let i=fx.smoke.length-1;i>=0;i--){
+    const s=fx.smoke[i];s.userData.t+=dt;
+    s.position.y+=s.userData.vy*dt;s.scale.setScalar(1+s.userData.t*0.12);
+    s.material.opacity=0.5*(1-s.userData.t/s.userData.life);
+    if(s.userData.t>s.userData.life){scene.remove(s);fx.smoke.splice(i,1);}
+  }
+}
+
+/* 箭雨 / 火箭 */
+function arrowVolley(from,to,n=40,fire=false){
+  for(let i=0;i<n;i++){
+    const a=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,6,4),
+      new THREE.MeshBasicMaterial({color:fire?0xff9540:0xd8dde3}));
+    if(fire){const f=new THREE.Mesh(new THREE.SphereGeometry(0.9,6,6),
+      new THREE.MeshBasicMaterial({color:0xffcf6e,blending:THREE.AdditiveBlending,transparent:true,opacity:.95}));f.position.y=3;a.add(f);}
+    a.position.copy(from).add(new THREE.Vector3((Math.random()-.5)*24,12+Math.random()*14,(Math.random()-.5)*24));
+    const dir=to.clone().add(new THREE.Vector3((Math.random()-.5)*30,(Math.random()-.5)*8,(Math.random()-.5)*30)).sub(a.position);
+    a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());
+    a.userData.dir=dir.normalize().multiplyScalar(160+Math.random()*50);a.userData.t=0;a.userData.max=dir.length()/170+0.4;
+    a.userData.target=to;
+    scene.add(a);fx.arrows.push(a);
+  }
+}
+function updateArrows(dt){
+  for(let i=fx.arrows.length-1;i>=0;i--){
+    const a=fx.arrows[i];a.userData.t+=dt;
+    a.position.addScaledVector(a.userData.dir,dt);
+    a.userData.dir.y-=9.8*dt;
+    if(a.userData.t>a.userData.max||a.position.y<0){
+      particleBurst(a.position,{n:6,color:0xffcf6e,spread:5,rise:8,life:0.6,size:1.4});
+      scene.remove(a);fx.arrows.splice(i,1);
+    }
+  }
+}
+
+/* 鐵索連船（連環計 visualize） */
+function chainShips(){
+  if(fx.links){scene.remove(fx.links);fx.links=null;}
+  const grp=new THREE.Group();
+  for(let i=0;i<fleetCao2.length-1;i++){
+    const a=fleetCao2[i].position,b=fleetCao2[i+1].position;
+    if(Math.hypot(a.x-b.x,a.z-b.z)>70)continue;
+    const len=a.distanceTo(b);
+    const link=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,len,5),
+      new THREE.MeshPhongMaterial({color:0x1c1f24}));
+    link.position.copy(a).lerp(b,0.5);link.position.y=3.5;
+    link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
+    grp.add(link);
+  }
+  scene.add(grp);fx.links=grp;
+}
+
+/* 東風特效：全場流向粒子 + 旗幟狂舞 + 樹枝搖曳標記 */
+const windParticles=(()=>{
+  const n=260,geo=new THREE.BufferGeometry(),p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*900;p[i*3+1]=8+Math.random()*90;p[i*3+2]=(Math.random()-.5)*560;}
+  geo.setAttribute('position',new THREE.BufferAttribute(p,3));
+  const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xbfe6ff,size:1.6,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+  scene.add(pts);return pts;
+})();
+function setEastWind(v){fx.eastwind=v;windParticles.material.opacity=v*0.55;}
+
+/* 天氣系統：烏雲（曹軍南下時） → 東風起 */
+const cloudGroup=new THREE.Group();scene.add(cloudGroup);
+for(let i=0;i<14;i++){
+  const c=new THREE.Mesh(new THREE.SphereGeometry(42+Math.random()*30,7,7),
+    new THREE.MeshBasicMaterial({color:0x232a33,transparent:true,opacity:0.55,depthWrite:false}));
+  c.position.set(-520+Math.random()*940,150+Math.random()*50,-260+Math.random()*520);
+  c.scale.y=0.45;cloudGroup.add(c);
+}
+function setClouds(o){cloudGroup.children.forEach(c=>{c.material.opacity=o*0.55;c.position.x+=Math.random()*0.1;});}
+/* ═══════════════════════════════════════════
+   4. 劇本：時間軸事件表（陣型移動 · 計策 · 戰力變化）
+   ═══════════════════════════════════════════ */
+let clock=0;
+const S={wei:250000,wu:50000,shu:45000};     // 現況戰力（面板即時顯示）
+const MOVES=[];                               // 軍團移動補間排程
+function moveTo(A,x,z,t,rot){
+  MOVES.push({A,from:A.group.position.clone(),to:new THREE.Vector3(x,0,z),
+    r0:A.group.rotation.y,r1:rot===undefined?A.group.rotation.y:rot,t0:clock,t1:clock+t});
+}
+function stratsHTML(html){document.getElementById('strats').innerHTML=html;}
+function eventsHTML(html){document.getElementById('events').innerHTML=html;}
+
+const PHASES=[
+{t:0,   label:'208·七月 曹操南下',dur:14,
+ cap:['<div class="ph">208 年七月 · 曹操得荊州後南進</div>曹操率水陸大軍（號稱八十萬，實約二十四萬）自江陵東下，在烏林江岸結連環水寨，樓船蔽江。孫權與劉備結盟抗曹。'],
+ run(){setClouds(1);S.wu=30000;S.shu=20000;
+   moveTo(armies.wei2,-60,-206,8,0.05);
+   moveTo(armies.wu2,140,110,8,-0.3);
+   setCamView(-0.55,0.95,560,new THREE.Vector3(-60,6,-120));
+   eventsHTML('曹操水陸大軍東下，結<b>烏林水寨</b>；周瑜率吳軍三萬进驻赤壁南岸。');},
+ strats:''},
+
+{t:14,  label:'鐵索連船',dur:12,
+ cap:['<div class="ph">連環計 · 鐵索連船</div>北軍不習水土，軍士暈船。龐統（說書橋段）獻「連環計」：曹操命將船艦以鐵索連布、再以膏油荊柴覆之——北軍如履平地，卻埋下火攻大患。'],
+ run(){chainShips();arrowVolley(new THREE.Vector3(-60,20,-190),new THREE.Vector3(120,6,90),24);
+   setCamView(-0.85,0.85,340,new THREE.Vector3(-10,8,-120));
+   eventsHTML('<b>鐵索連船</b>完成：曹軍船艦連成水上陣寨（特效：鐵索相連）。');},
+ strats:'<div class="strat"><b>連環計</b>（曹軍接受）<br>效果：船艦穩定度 ↑ · 機動性 ↓ · 火攻脆弱度 ↑↑</div>'},
+
+{t:26,  label:'瑜亮協同',dur:11,
+ cap:['<div class="ph">孫劉聯軍 · 瑜亮協同</div>周瑜定火攻之策，諸葛亮協贊。二人不謀而合：詐降、火船、借東風、陸路截擊，四事並進。'],
+ run(){moveTo(armies.shu1,-24,126,6,-0.05);moveTo(armies.wu1,340,120,6,-0.4);
+   setCamView(-0.2,0.92,300,new THREE.Vector3(110,10,80));},
+ strats:'<div class="strat"><b>火攻總案</b>（周瑜＋諸葛亮）<br>詐降 → 火船衝陣 → 借東風 → 陸路追擊</div>'},
+
+{t:37,  label:'黃蓋詐降',dur:12,
+ cap:['<div class="ph">苦肉計 · 黃蓋詐降</div>周瑜杖黃蓋血明「苦肉計」，黃蓋修書願為內應、率蒙冲斗舰數十「降曹」。曹操不疑，許其近寨——火船已入港。'],
+ run(){for(const s of HuangGai)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
+     to:new THREE.Vector3(-40+(Math.random()-.5)*70,0,-168+(Math.random()-.5)*40),
+     r0:s.rotation.y,r1:Math.PI,t0:clock,t1:clock+10});
+   setCamView(-1.15,1.02,260,new THREE.Vector3(20,6,-140));
+   eventsHTML('黃蓋詐降船隊驶向<b>烏林水寨</b>，曹軍許近泊。');},
+ strats:'<div class="strat"><b>苦肉計＋詐降計</b>（周瑜／黃蓋）<br>效果：曹軍警戒 ↓↓↓ · 火船取得接舷位置 ✓</div>'},
+
+{t:49,  label:'借東風',dur:10,
+ cap:['<div class="ph">十一月二十日 · 東南風大急</div>是夜東南風起，「波浪雲霧，繚繞江面」。諸葛亮七星壇借風（戲），實為江南冬令氣候之變——風向轉為西南→東北，火勢順風直灌北寨。'],
+ run(){setEastWind(1);setClouds(0.5);
+   ARMIES.forEach(A=>A.flag.userData.cloth.userData.flap=1);
+   setCamView(1.35,0.98,330,new THREE.Vector3(30,12,-120));
+   eventsHTML('<b>東南風大急</b>（特效：全場風粒子、軍旗狂舞）。周瑜升樓船舉令旗。');},
+ strats:'<div class="strat"><b>借東風</b>（天候反轉）<br>效果：火攻傷害 ×3 · 煙幕遮蔽曹軍視覺 · 全軍旗向改指曹寨</div>'},
+
+{t:59,  label:'火燒烏林',dur:16,
+ cap:['<div class="ph">火燒連環船 · 煙焰漲天</div>黃蓋舉火，火船同時點燃，「頃刻煙焰漲天，人马燒死落水不可勝數」。鐵索連船連鎖燃燒，延及岸上火積糧囤。'],
+ run(){
+   for(const s of HuangGai)attachFire(s,1);
+   for(const s of fleetCao2)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
+       to:s.position,r0:s.rotation.y,r1:s.rotation.y,t0:clock,t1:clock+1});
+   setTimeoutFX(2500,()=>{for(const s of fleetCao)attachFire(s,1.1);chainShips&&fx.links&&
+     fx.links.children.forEach(c=>c.material.color.set(0x3a1208));});
+   setTimeoutFX(4200,()=>{arrowVolley(new THREE.Vector3(118,18,40),new THREE.Vector3(-60,8,-200),60,true);
+     smokeColumn(new THREE.Vector3(-60,10,-200),5);});
+   fireLight.position.set(-60,26,-200);fireLight.intensity=6;
+   setTimeoutFX(3000,()=>{smokeColumn(new THREE.Vector3(20,8,-140),4);});
+   S.wei=140000;
+   setCamView(0.65,0.82,420,new THREE.Vector3(-30,20,-160));
+   eventsHTML('火延<b>鐵索連船</b>連鎖燃燒 → 岸上糧囤續燃；曹軍死傷枕籍。');},
+ strats:'<div class="strat"><b>火攻發動</b>（東風加成）<br>特效：船艦火焰連鎖 · 火箭齊射 · 煙柱蔽江<br>曹軍戰力 25萬 → 14萬 ↓</div>'},
+
+{t:75,  label:'赤壁接舷',dur:13,
+ cap:['<div class="ph">周瑜水軍總攻</div>周瑜率奮迅諸軍乘艨艟突入，「鼓聲震天」，火箭齊射、接舷短兵。劉備水軍自側翼掩殺，曹軍大潰北走。'],
+ run(){for(const s of fleetSun)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
+     to:new THREE.Vector3(-30+(s.position.x%60),0,-150+(s.position.z%40)),r0:s.rotation.y,r1:Math.PI,t0:clock,t1:clock+9});
+   MOVES.push({A:{group:zhouyu,rotation:zhouyu.rotation},from:zhouyu.position.clone(),
+     to:new THREE.Vector3(30,0,-120),r0:zhouyu.rotation.y,r1:Math.PI,t0:clock,t1:clock+9});
+   for(const s of fleetLiu)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
+     to:new THREE.Vector3(-70,0,-140),r0:s.rotation.y,r1:Math.PI,t0:clock,t1:clock+9});
+   arrowVolley(new THREE.Vector3(120,16,60),new THREE.Vector3(-60,8,-190),70,true);
+   moveTo(armies.wu2,-10,84,8,Math.PI*0.9);
+   moveTo(armies.shu1,-70,96,8,Math.PI*0.9);
+   S.wu=48000;
+   setCamView(-0.15,0.72,240,new THREE.Vector3(20,10,-90));
+   eventsHTML('吳劉水聯軍<b>接舷白兵戰</b>；曹軍全線崩潰。');},
+ strats:'<div class="strat"><b>水陸總攻</b>（周瑜指揮）<br>特效：箭雨、戰船突進、軍陣變換追擊隊形</div>'},
+
+{t:88,  label:'曹操北遁',dur:14,
+ cap:['<div class="ph">曹軍潰退 · 火燒連營</div>曹軍自陸路北遁，周瑜與劉備水陸並進追擊。曹留張遼等守江陵、襄陽，引還北方，荊州南郡以南盡失。'],
+ run(){
+   moveTo(armies.wei1,-300,-260,10,2.4);moveTo(armies.wei2,-210,-360,10,2.6);
+   for(const s of fleetCao)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
+      to:s.position,r0:s.rotation.y,r1:s.rotation.y,t0:clock,t1:clock+1});
+   setTimeoutFX(2000,()=>{for(const s of fleetCao)if(!s.userData.burned){s.userData.burned=1;attachFire(s,1);smokeColumn(s.position,2);}});
+   S.wei=100000;S.wu=50000;S.shu=38000;
+   setCamView(0.35,0.92,520,new THREE.Vector3(-140,10,-240));
+   eventsHTML('曹操燒毀殘船連營北还；戰力 25萬 → <b>10萬</b>。三國鼎立雛形成形。');},
+ strats:'<div class="strat"><b>穷追</b>（孫劉聯軍）<br>特效：曹營連燒 · 殘艦自沉 · 聯軍展開追擊陣形</div>'},
+
+{t:102, label:'三分雏形',dur:10,
+ cap:['<div class="ph">戰後瓜分</div>周瑜取南郡，劉備收荊南四郡，曹操保有襄陽。赤壁一役奠定三分基礎。〔全劇終 · 可自由運鏡回顧戰場〕'],
+ run(){
+   moveTo(armies.wu2,60,120,6,-0.2);moveTo(armies.shu1,-140,120,6,-0.15);
+   moveTo(armies.wu1,420,110,6,-0.4);moveTo(armies.shu2,-330,-420,6,0.4);
+   moveTo(armies.wei1,-420,-210,8,0.2);
+   fireLight.intensity=1.5;
+   setCamView(-0.62,1.0,640,new THREE.Vector3(20,4,-20));
+   eventsHTML('周瑜据南郡 · 劉備得荊南 · 曹操保襄陽。<b>赤壁 = 三國鼎立之役。</b>');},
+ strats:'<div class="strat">最终：曹操 10萬 · 孫權 5萬 · 劉備 3.8萬<br>試自由拖曳相機、點擊各軍與船艦探索。</div>'},
+];
+const T_END=PHASES[PHASES.length-1].t+PHASES[PHASES.length-1].dur;
+const FXQ=[];function setTimeoutFX(ms,fn){FXQ.push({at:clock+ms/1000,fn});}
+
+/* ── 時間軸 UI ── */
+const track=document.getElementById('track');
+PHASES.forEach((ph,i)=>{
+  const d=document.createElement('div');d.className='tick';
+  d.style.left=(ph.t/T_END*100)+'%';d.dataset.i=i;
+  d.innerHTML=`<div class="dot"></div><div class="lab">${ph.label}</div>`;
+  d.onclick=()=>{seek(ph.t);};
+  track.appendChild(d);
+});
+
+/* ── 劇本觸發 ── */
+let phaseIdx=-1,speed=1;
+function fireRun(i,fromSeek){
+  if(i<0||i>=PHASES.length)return;
+  const ph=PHASES[i];if(phaseIdx===i&&!fromSeek)return;
+  phaseIdx=i;
+  ph.run();capEl.classList.remove('hide');capEl.innerHTML=ph.cap[0];
+  stratsHTML(ph.strats);
+  document.querySelectorAll('.tick').forEach((d,k)=>d.classList.toggle('act',k===i));
+}
+/* ═══════════════════════════════════════════
+   5. 面板 · 相機 presets · 資訊卡 · 音效 · 主循環
+   ═══════════════════════════════════════════ */
+let playing=true,autoCam=true;
+const capEl=document.getElementById('caption');
+
+/* ── 時間軸引擎 ── */
+function curPhase(){
+  for(let i=0;i<PHASES.length;i++)if(clock<PHASES[i].t+PHASES[i].dur)return i;
+  return PHASES.length-1;
+}
+function seek(t){
+  clock=Math.max(0,t);MOVES.length=0;phaseIdx=-1;
+  const idx=PHASES.findIndex(p=>t<p.t+p.dur);
+  fireRun(Math.max(0,idx),true);
+}
+const bPlay=document.getElementById('bPlay');
+bPlay.classList.add('on');bPlay.textContent='⏸ 暫停';
+bPlay.onclick=()=>{playing=!playing;bPlay.textContent=playing?'⏸ 暫停':'▶ 自動播放';bPlay.classList.toggle('on',playing);};
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();bPlay.click();}});
+document.getElementById('speed').onchange=e=>speed=parseFloat(e.target.value);
+
+const dateEl=document.getElementById('date');
+const DATES=[[0,'208·七月'],[14,'208·十月'],[26,'208·十月下旬'],[37,'208·十一月十九'],
+  [49,'十一月二十 子時'],[59,'十一月二十 丑時'],[75,'十一月二十一'],[88,'208·十二月'],[102,'209·春']];
+function dateFor(t){let s='208·冬';for(const [a,b] of DATES)if(t>=a)s=b;return s;}
+
+/* ── 左面板即時戰力 ── */
+const MAXS={wei:250000,wu:60000,shu:50000};
+function panel(){
+  for(const k of ['wei','wu','shu']){
+    document.getElementById('n'+k[0].toUpperCase()+k.slice(1)).textContent=S[k].toLocaleString()+' 人';
+    document.getElementById('b'+k[0].toUpperCase()+k.slice(1)).style.width=(S[k]/MAXS[k]*100)+'%';
+  }
+  document.getElementById('date').textContent=dateFor(clock);
+  document.getElementById('prog').style.width=(clock/T_END*100)+'%';
+}
+document.getElementById('leaders').innerHTML=
+ '<b style="color:#7ea6ff">曹操軍</b>：曹操·曹仁·于禁·張遼·樂進·龐德<br>'+
+ '<b style="color:#ff8f8f">孫權軍</b>：周瑜·程普·黃蓋·韓當·蔣欽·甘寧·凌統<br>'+
+ '<b style="color:#7fd8a1">劉備軍</b>：劉備·諸葛亮·趙雲·張飛·關羽·劉琦';
+
+/* ── 計策面板動畫標記 ── */
+setInterval(()=>{const el=document.querySelector('#strats .strat');if(el)el.style.borderColor=
+  el.style.borderColor==='rgb(255, 200, 90)'?'rgb(232, 197, 106)':'rgb(255, 200, 90)';},600);
+
+/* ── 相機 presets ── */
+const CAMS={
+  overview:[-0.62,1.0,640,[20,4,-20]],
+  chibi:[-0.35,0.86,280,[135,14,110]],
+  wulin:[-1.1,0.9,300,[-60,8,-190]],
+  river:[-0.1,1.28,180,[0,3,-40]],
+  zhouyu:[1.5,0.95,150,[118,12,40]],
+  follow:[-0.5,0.95,420,[0,6,-100]],
+};
+document.querySelectorAll('#cams .btn').forEach(b=>{
+  b.onclick=()=>{const c=CAMS[b.dataset.cam];
+    autoCam=(b.dataset.cam==='overview'||b.dataset.cam==='follow')?autoCam:false;
+    setCamView(c[0],c[1],c[2],new THREE.Vector3(...c[3]));};
+});
+
+/* ── 手動拖曳 → 關閉自動影鏡 ── */
+const bCam=document.getElementById('bCam');
+function setAutoCam(v){autoCam=v;bCam.classList.toggle('on',v);bCam.textContent=v?'影鏡 ON':'影鏡 OFF';}
+bCam.onclick=()=>setAutoCam(!autoCam);
+cvs.addEventListener('pointerdown',e=>{if(e.button!==2&&!ptrs.size)setAutoCam(false);});
+
+/* ── 地名切換 ── */
+let labelsOn=true;
+const bLab=document.getElementById('bLab');
+bLab.onclick=()=>{labelsOn=!labelsOn;labelGroup.visible=labelsOn;bLab.textContent=labelsOn?'地名 ON':'地名 OFF';bLab.classList.toggle('on',labelsOn);};
+bLab.classList.add('on');
+
+/* ── 說明 ── */
+const helpEl=document.getElementById('help');
+document.getElementById('bHelp').onclick=()=>{helpEl.style.display=helpEl.style.display==='block'?'none':'block';};
+
+/* ── 點擊選取：軍團 / 船艦資訊卡 ── */
+const ray=new THREE.Raycaster(),mouseV=new THREE.Vector2();
+const cardEl=document.getElementById('card');
+document.getElementById('cardX').onclick=()=>cardEl.style.display='none';
+cvs.addEventListener('click',e=>{
+  if(moved>14){moved=0;return;}moved=0;              // 拖曳後不觸發選取
+  mouseV.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  ray.setFromCamera(mouseV,camera);
+  const hit=ray.intersectObjects(pickables,false)[0];
+  if(!hit)return;sfx('click');
+  const o=hit.object;
+  const h4=cardEl.querySelector('h4'),sub=cardEl.querySelector('.sub'),p=cardEl.querySelector('p');
+  if(o.userData.army){
+    const A=o.userData.army;
+    h4.textContent=NAMECN[A.id]+'（方陣 '+A.n+' 員繪兵）';
+    sub.textContent='旗號：'+({wei:'曹',wu:'吳',shu:'劉'})[A.id]+' · 現位置 x='+A.group.position.x.toFixed(0)+' z='+A.group.position.z.toFixed(0);
+    p.textContent={wei:'曹軍為北方騎兵與新附荊州水軍合流，不習水土、戰船連環。陸寨屯烏林，水寨蔽江。',
+      wu:'吳軍長江水戰之師，樓船指揮、艨艟突擊、走舸掩抄，習水戰、善火箭。',
+      shu:'劉備軍以荊州劉琦水軍為骨干，陸路當陽接應、南岸協同周瑜夾擊。'}[A.id];
+  }else if(o.userData.ship){
+    const k=o.userData.ship;
+    h4.textContent=(k.boss?'周瑜座艦 · ':'')+({louzhou:'樓船（指揮艦）',mengchong:'艨艟（突擊鬥艦）',zuolge:'走舸（快艇）'})[k.kind||'mengchong'];
+    sub.textContent=NAMECN[k.color]+'水軍';
+    p.textContent='樓船高十余丈、上建重樓為指揮中樞；艨艟速而利衝射；走舸輕捷供掩抄與詐降載火。點擊時間軸重看火燒連環船。';
+  }
+  cardEl.style.display='block';
+});
+
+/* ── WebAudio 音效（無外部檔案） ── */
+let AC=null,sndOn=false;
+const bSnd=document.getElementById('bSnd');
+bSnd.onclick=()=>{sndOn=!sndOn;bSnd.textContent=sndOn?'♪ 音效 ON':'♪ 音效 OFF';bSnd.classList.toggle('on',sndOn);
+  if(sndOn&&!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(sndOn&&AC)AC.resume();sfx('click');};
+function sfx(kind){
+  if(!sndOn||!AC)return;const t=AC.currentTime;
+  function tone(f0,f1,dur,type,gain){
+    const o=AC.createOscillator(),g=AC.createGain();o.type=type;
+    o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+    g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+0.05);}
+  if(kind==='drum'){tone(120,40,0.5,'sine',0.5);tone(70,30,0.7,'triangle',0.35);}
+  if(kind==='boom'){tone(90,25,1.4,'sawtooth',0.4);tone(200,40,0.6,'square',0.15);}
+  if(kind==='whoosh'){tone(900,180,0.9,'sine',0.12);}
+  if(kind==='click'){tone(660,520,0.08,'square',0.08);}
+}
+
+/* ── 主循環 ── */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  clock+=dt*speed;
+  // 劇本推進
+  const i=curPhase();
+  if(i!==phaseIdx){fireRun(i);if(sndOn)sfx('drum');}
+  // 排程特效
+  for(let j=FXQ.length-1;j>=0;j--)if(clock>=FXQ[j].at){FXQ[j].fn();FXQ.splice(j,1);}
+  // 軍團移動補間
+  for(const M of MOVES){
+    const k=clamp((clock-M.t0)/(M.t1-M.t0),0,1);const e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    M.A.group.position.lerpVectors(M.from,M.to,e);
+    M.A.group.rotation.y=M.r0+(M.r1-M.r0)*e;
+  }
+  // 影鏡跟鏡：跟隨當前劇本相機目標由 setCamView 提供；follow 模式微幅環繞
+  if(autoCam){goal.th+=dt*0.03;}
+  stepCam();
+  // 旗波
+  const w=fx.eastwind;
+  scene.traverse(o=>{if(o.isMesh&&o.userData.wave){
+    const pos=o.geometry.attributes.position,t=clock*(4+w*9);
+    for(let v=0;v<pos.count;v++){const x=pos.getX ? o.geometry.attributes.position.getX(v):0;
+      pos.setZ(v,Math.sin(t+x*0.55+o.parent.position.x*0.1)*(0.8+w*2.2));}
+    pos.needsUpdate=true;o.geometry.computeVertexNormals();}});
+  // 船艦搖擺 + 漂流
+  for(const s of ships){s.userData.bob+=dt;
+    s.position.y=Math.sin(s.userData.bob*1.3)*0.55+Math.sin(s.userData.bob*0.7)*0.3;}
+  // 水面流動
+  wTex.offset.x=(wTex.offset.x+dt*0.035*(1+w*2))%1;
+  windParticles.geometry.attributes.position.array.forEach((v,idx)=>{
+    if(idx%3===0)windParticles.geometry.attributes.position.array[idx]+=dt*(26+w*70);
+    if(windParticles.geometry.attributes.position.array[idx]>460)
+      windParticles.geometry.attributes.position.array[idx]=-460;});
+  windParticles.geometry.attributes.position.needsUpdate=true;
+  // 烏雲漂移
+  cloudGroup.children.forEach(c=>{c.position.x+=(3+fx.eastwind*14)*dt;if(c.position.x>480)c.position.x=-480;});
+  updateFx(dt);updateFires(dt);updateSmoke(dt);updateArrows(dt);
+  // 火光照亮
+  if(fx.fires.length){const f=fx.fires[0];fireLight.position.copy(f.obj.position);fireLight.intensity=Math.max(fireLight.intensity,3);}
+  panel();
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+/* 開場：自動播放 */
+fireRun(0);
+requestAnimationFrame(loop);
+setTimeout(()=>document.getElementById('boot').classList.add('gone'),600);
+</script></body></html>
