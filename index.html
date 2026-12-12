@@ -611,7 +611,7 @@ const PHASES=[
    moveTo(armies.wei2,-60,-206,8,0.05);
    moveTo(armies.wu2,140,110,8,-0.3);
    setCamView(-0.55,0.95,560,new THREE.Vector3(-60,6,-120));
-   eventsHTML('曹操水陸大軍東下，結<b>烏林水寨</b>；周瑜率吳軍三萬进驻赤壁南岸。');},
+   eventsHTML('曹操水陸大軍東下，結<b>烏林水寨</b>；周瑜率吳軍三萬進駐赤壁南岸。');},
  strats:''},
 
 {t:14,  label:'鐵索連船',dur:12,
@@ -628,7 +628,7 @@ const PHASES=[
  strats:'<div class="strat"><b>火攻總案</b>（周瑜＋諸葛亮）<br>詐降 → 火船衝陣 → 借東風 → 陸路追擊</div>'},
 
 {t:37,  label:'黃蓋詐降',dur:12,
- cap:['<div class="ph">苦肉計 · 黃蓋詐降</div>周瑜杖黃蓋血明「苦肉計」，黃蓋修書願為內應、率蒙冲斗舰數十「降曹」。曹操不疑，許其近寨——火船已入港。'],
+ cap:['<div class="ph">苦肉計 · 黃蓋詐降</div>周瑜杖黃蓋血明「苦肉計」，黃蓋修書願為內應、率蒙衝鬥艦數十「降曹」。曹操不疑，許其近寨——火船已入港。'],
  run(){for(const s of HuangGai)MOVES.push({A:{group:s,rotation:s.rotation},from:s.position.clone(),
      to:new THREE.Vector3(-40+(Math.random()-.5)*70,0,-168+(Math.random()-.5)*40),
      r0:s.rotation.y,r1:Math.PI,t0:clock,t1:clock+10});
@@ -686,10 +686,10 @@ const PHASES=[
    setTimeoutFX(2000,()=>{for(const s of fleetCao)if(!s.userData.burned){s.userData.burned=1;attachFire(s,1);smokeColumn(s.position,2);}});
    S.wei=100000;S.wu=50000;S.shu=38000;
    setCamView(0.35,0.92,520,new THREE.Vector3(-140,10,-240));
-   eventsHTML('曹操燒毀殘船連營北还；戰力 25萬 → <b>10萬</b>。三國鼎立雛形成形。');},
- strats:'<div class="strat"><b>穷追</b>（孫劉聯軍）<br>特效：曹營連燒 · 殘艦自沉 · 聯軍展開追擊陣形</div>'},
+   eventsHTML('曹操燒毀殘船連營北還；戰力 25萬 → <b>10萬</b>。三國鼎立雛形成形。');},
+ strats:'<div class="strat"><b>窮追</b>（孫劉聯軍）<br>特效：曹營連燒 · 殘艦自沉 · 聯軍展開追擊陣形</div>'},
 
-{t:102, label:'三分雏形',dur:10,
+{t:102, label:'三分雛形',dur:10,
  cap:['<div class="ph">戰後瓜分</div>周瑜取南郡，劉備收荊南四郡，曹操保有襄陽。赤壁一役奠定三分基礎。〔全劇終 · 可自由運鏡回顧戰場〕'],
  run(){
    moveTo(armies.wu2,60,120,6,-0.2);moveTo(armies.shu1,-140,120,6,-0.15);
@@ -697,8 +697,8 @@ const PHASES=[
    moveTo(armies.wei1,-420,-210,8,0.2);
    fireLight.intensity=1.5;
    setCamView(-0.62,1.0,640,new THREE.Vector3(20,4,-20));
-   eventsHTML('周瑜据南郡 · 劉備得荊南 · 曹操保襄陽。<b>赤壁 = 三國鼎立之役。</b>');},
- strats:'<div class="strat">最终：曹操 10萬 · 孫權 5萬 · 劉備 3.8萬<br>試自由拖曳相機、點擊各軍與船艦探索。</div>'},
+   eventsHTML('周瑜據南郡 · 劉備得荊南 · 曹操保襄陽。<b>赤壁 = 三國鼎立之役。</b>');},
+ strats:'<div class="strat">最終：曹操 10萬 · 孫權 5萬 · 劉備 3.8萬<br>試自由拖曳相機、點擊各軍與船艦探索。</div>'},
 ];
 const T_END=PHASES[PHASES.length-1].t+PHASES[PHASES.length-1].dur;
 const FXQ=[];function setTimeoutFX(ms,fn){FXQ.push({at:clock+ms/1000,fn});}
